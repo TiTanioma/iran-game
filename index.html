@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <title>ایران - سرزمین پادشاهان</title>
+  <style>
+    body { background: #222; color: #eee; font-family: Tahoma; text-align: center; }
+    #city { border: 2px solid gold; margin: 20px auto; }
+  </style>
+</head>
+<body>
+  <h1>سرزمین پادشاهان ایران</h1>
+  <canvas id="city" width="600" height="400"></canvas>
+  <p>منابع: گندم 100 | الوار 100 | سکه 100</p>
+  <script>
+    const canvas = document.getElementById("city");
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#3a7d3a";
+    ctx.fillRect(0, 0, 600, 400);
+    ctx.fillStyle = "brown";
+    ctx.fillRect(250, 150, 100, 100);
+    ctx.fillStyle = "gold";
+    ctx.font = "20px Tahoma";
+    ctx.fillText("تالار شهر", 255, 200);
+  </script>
+</body>
+</html>
