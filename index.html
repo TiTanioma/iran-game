@@ -2,26 +2,66 @@
 <html lang="fa" dir="rtl">
 <head>
   <meta charset="UTF-8">
-  <title>ایران - سرزمین پادشاهان</title>
+  <title>مملی</title>
   <style>
-    body { background: #222; color: #eee; font-family: Tahoma; text-align: center; }
-    #city { border: 2px solid gold; margin: 20px auto; }
+    body { background: #1a1a2e; color: #eee; font-family: Tahoma; text-align: center; margin: 0; }
+    #city { border: 2px solid gold; margin: 10px auto; display: block; }
+    #res { font-size: 18px; }
   </style>
 </head>
 <body>
-  <h1>سرزمین پادشاهان ایران</h1>
-  <canvas id="city" width="600" height="400"></canvas>
-  <p>منابع: گندم 100 | الوار 100 | سکه 100</p>
+  <h1>مملی</h1>
+  <canvas id="city" width="600" height="600"></canvas>
+  <p id="res">منابع: گندم 100 | الوار 100 | سکه 100</p>
   <script>
     const canvas = document.getElementById("city");
     const ctx = canvas.getContext("2d");
-    ctx.fillStyle = "#3a7d3a";
-    ctx.fillRect(0, 0, 600, 400);
-    ctx.fillStyle = "brown";
-    ctx.fillRect(250, 150, 100, 100);
-    ctx.fillStyle = "gold";
-    ctx.font = "20px Tahoma";
-    ctx.fillText("تالار شهر", 255, 200);
+
+    // اندازه هر تایل لوزی
+    const TW = 64;   // پهنای لوزی
+    const TH = 32;   // بلندی لوزی (نصف پهنا = نمای ایزومتریک)
+
+    // نقشه 8 در 8 - فعلاً همه چمن
+    const MAP = 8;
+    const tiles = [];
+    for (let gx = 0; gx < MAP; gx++) {
+      for (let gy = 0; gy < MAP; gy++) {
+        tiles.push({ gx: gx, gy: gy, type: "grass" });
+      }
+    }
+
+    // تبدیل مختصات شبکه به مختصات صفحه (لوزی)
+    function toScreen(gx, gy) {
+      return {
+        x: 300 + (gx - gy) * (TW / 2),
+        y: 150 + (gx + gy) * (TH / 2)
+      };
+    }
+
+    // کشیدن یک تایل لوزی
+    function drawTile(gx, gy, color) {
+      const s = toScreen(gx, gy);
+      ctx.beginPath();
+      ctx.moveTo(s.x, s.y);                    // نوک بالا
+      ctx.lineTo(s.x + TW / 2, s.y + TH / 2);  // نوک راست
+      ctx.lineTo(s.x, s.y + TH);               // نوک پایین
+      ctx.lineTo(s.x - TW / 2, s.y + TH / 2);  // نوک چپ
+      ctx.closePath();
+      ctx.fillStyle = color;
+      ctx.fill();
+      ctx.strokeStyle = "#2d5a2d";
+      ctx.stroke();
+    }
+
+    function draw() {
+      ctx.fillStyle = "#1a1a2e";
+      ctx.fillRect(0, 0, 600, 600);
+      for (const t of tiles) {
+        drawTile(t.gx, t.gy, "#4a9d4a");
+      }
+    }
+
+    draw();
   </script>
 </body>
 </html>
