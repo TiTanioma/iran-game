@@ -2,66 +2,120 @@
 <html lang="fa" dir="rtl">
 <head>
   <meta charset="UTF-8">
-  <title>مملی</title>
+  <title>قهرمانان</title>
   <style>
-    body { background: #1a1a2e; color: #eee; font-family: Tahoma; text-align: center; margin: 0; }
-    #city { border: 2px solid gold; margin: 10px auto; display: block; }
-    #res { font-size: 18px; }
+    body { background: #1a1a2e; color: #eee; font-family: Tahoma; text-align: center; margin: 0; overflow: hidden; }
+    #city { border: 2px solid gold; margin: 10px auto; display: block; cursor: grab; }
+    #info { font-size: 16px; min-height: 24px; }
   </style>
 </head>
 <body>
-  <h1>مملی</h1>
+  <h1>قهرمانان</h1>
   <canvas id="city" width="600" height="600"></canvas>
-  <p id="res">منابع: گندم 100 | الوار 100 | سکه 100</p>
+  <p id="info">روی لوزی‌ها کلیک کن | با کشیدن موس نقشه رو بچرخون | با اسکرول زوم کن</p>
   <script>
     const canvas = document.getElementById("city");
     const ctx = canvas.getContext("2d");
 
-    // اندازه هر تایل لوزی
-    const TW = 64;   // پهنای لوزی
-    const TH = 32;   // بلندی لوزی (نصف پهنا = نمای ایزومتریک)
+    const TW = 64, TH = 32;      // اندازه لوزی
+    const MAP = 16;              // نقشه 16 در 16
 
-    // نقشه 8 در 8 - فعلاً همه چمن
-    const MAP = 8;
+    // دوربین: کجا نگاه می‌کنیم و چقدر زوم
+    const camera = { x: 0, y: 0, zoom: 1 };
+
+    // ساخت نقشه با کمی تنوع رنگ
     const tiles = [];
     for (let gx = 0; gx < MAP; gx++) {
       for (let gy = 0; gy < MAP; gy++) {
-        tiles.push({ gx: gx, gy: gy, type: "grass" });
+        tiles.push({ gx, gy, type: "grass", shade: Math.random() * 0.15 });
       }
     }
 
-    // تبدیل مختصات شبکه به مختصات صفحه (لوزی)
-    function toScreen(gx, gy) {
+    // مختصات شبکه -> مختصات دنیا
+    function toWorld(gx, gy) {
       return {
-        x: 300 + (gx - gy) * (TW / 2),
-        y: 150 + (gx + gy) * (TH / 2)
+        x: (gx - gy) * (TW / 2),
+        y: (gx + gy) * (TH / 2)
       };
     }
 
-    // کشیدن یک تایل لوزی
-    function drawTile(gx, gy, color) {
-      const s = toScreen(gx, gy);
+    // مختصات صفحه (با احتساب دوربین و زوم) -> مختصات شبکه
+    function screenToGrid(sx, sy) {
+      const wx = (sx - 300) / camera.zoom - camera.x;
+      const wy = (sy - 150) / camera.zoom - camera.y;
+      const gx = (wx / (TW / 2) + wy / (TH / 2)) / 2;
+      const gy = (wy / (TH / 2) - wx / (TW / 2)) / 2;
+      return { gx: Math.floor(gx), gy: Math.floor(gy) };
+    }
+
+    function drawTile(t, selected) {
+      const w = toWorld(t.gx, t.gy);
+      const s = {
+        x: 300 + (w.x + camera.x) * camera.zoom,
+        y: 150 + (w.y + camera.y) * camera.zoom
+      };
+      const tw = (TW / 2) * camera.zoom, th = (TH / 2) * camera.zoom;
       ctx.beginPath();
-      ctx.moveTo(s.x, s.y);                    // نوک بالا
-      ctx.lineTo(s.x + TW / 2, s.y + TH / 2);  // نوک راست
-      ctx.lineTo(s.x, s.y + TH);               // نوک پایین
-      ctx.lineTo(s.x - TW / 2, s.y + TH / 2);  // نوک چپ
+      ctx.moveTo(s.x, s.y);
+      ctx.lineTo(s.x + tw, s.y + th);
+      ctx.lineTo(s.x, s.y + th * 2);
+      ctx.lineTo(s.x - tw, s.y + th);
       ctx.closePath();
-      ctx.fillStyle = color;
+      const g = Math.floor(157 * (1 - t.shade));
+      ctx.fillStyle = selected ? "#f1c40f" : "rgb(74," + g + ",74)";
       ctx.fill();
       ctx.strokeStyle = "#2d5a2d";
       ctx.stroke();
     }
 
+    let selectedTile = null;
+
     function draw() {
       ctx.fillStyle = "#1a1a2e";
       ctx.fillRect(0, 0, 600, 600);
-      for (const t of tiles) {
-        drawTile(t.gx, t.gy, "#4a9d4a");
+      // رسم از عقب به جلو تا لوزی‌های جلویی روی پشتی‌ها بشینن
+      const sorted = tiles.slice().sort((a, b) => (a.gx + a.gy) - (b.gx + b.gy));
+      for (const t of sorted) {
+        const isSel = selectedTile && selectedTile.gx === t.gx && selectedTile.gy === t.gy;
+        drawTile(t, isSel);
       }
     }
 
     draw();
+
+    // ---- کلیک: انتخاب تایل ----
+    canvas.addEventListener("click", function(e) {
+      const rect = canvas.getBoundingClientRect();
+      const g = screenToGrid(e.clientX - rect.left, e.clientY - rect.top);
+      const t = tiles.find(t => t.gx === g.gx && t.gy === g.gy);
+      if (t) {
+        selectedTile = t;
+        document.getElementById("info").textContent =
+          "تایل انتخاب شد: ردیف " + t.gx + " - ستون " + t.gy;
+        draw();
+      }
+    });
+
+    // ---- درگ: جابه‌جایی دوربین ----
+    let dragging = false, lastX = 0, lastY = 0, moved = false;
+    canvas.addEventListener("mousedown", e => { dragging = true; moved = false; lastX = e.clientX; lastY = e.clientY; });
+    window.addEventListener("mouseup", () => dragging = false);
+    canvas.addEventListener("mousemove", e => {
+      if (!dragging) return;
+      camera.x += (e.clientX - lastX) / camera.zoom;
+      camera.y += (e.clientY - lastY) / camera.zoom;
+      lastX = e.clientX; lastY = e.clientY;
+      moved = true;
+      draw();
+    });
+
+    // ---- زوم با اسکرول ----
+    canvas.addEventListener("wheel", e => {
+      e.preventDefault();
+      camera.zoom *= e.deltaY < 0 ? 1.1 : 0.9;
+      camera.zoom = Math.max(0.4, Math.min(2.5, camera.zoom));
+      draw();
+    });
   </script>
 </body>
 </html>
