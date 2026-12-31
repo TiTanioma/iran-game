@@ -6,54 +6,68 @@
   <style>
     body { background: #1a1a2e; color: #eee; font-family: Tahoma; text-align: center; margin: 0; overflow: hidden; }
     #city { border: 2px solid gold; margin: 10px auto; display: block; cursor: grab; }
-    #info { font-size: 16px; min-height: 24px; }
+    #res { font-size: 17px; }
+    button { font-family: Tahoma; font-size: 15px; margin: 4px; padding: 6px 14px; cursor: pointer; }
+    button.active { background: gold; }
+    #info { font-size: 15px; min-height: 20px; color: #ffd700; }
   </style>
 </head>
 <body>
   <h1>قهرمانان</h1>
   <canvas id="city" width="600" height="600"></canvas>
-  <p id="info">روی لوزی‌ها کلیک کن | با کشیدن موس نقشه رو بچرخون | با اسکرول زوم کن</p>
+  <div>
+    <button id="b-hall">تالار شهر (50 گندم + 50 الوار)</button>
+    <button id="b-farm">مزرعه (30 گندم)</button>
+    <button id="b-saw">چوب‌بری (30 الوار)</button>
+  </div>
+  <p id="res">منابع: گندم 200 | الوار 200 | سکه 100</p>
+  <p id="info"></p>
   <script>
     const canvas = document.getElementById("city");
     const ctx = canvas.getContext("2d");
 
-    const TW = 64, TH = 32;      // اندازه لوزی
-    const MAP = 16;              // نقشه 16 در 16
-
-    // دوربین: کجا نگاه می‌کنیم و چقدر زوم
+    const TW = 64, TH = 32, MAP = 16;
     const camera = { x: 0, y: 0, zoom: 1 };
 
-    // ساخت نقشه با کمی تنوع رنگ
+    const resources = { gandom: 200, alvar: 200, seke: 100 };
+
+    // تعریف ساختمون‌ها: هزینه، رنگ و ارتفاع
+    const BUILDINGS = {
+      hall: { name: "تالار شهر", cost: { gandom: 50, alvar: 50 }, color: "#8b4513", top: "#a0522d", h: 40, max: 1 },
+      farm: { name: "مزرعه",     cost: { gandom: 30, alvar: 0  }, color: "#7a5c2e", top: "#c2a24a", h: 18, max: 99 },
+      saw:  { name: "چوب‌بری",   cost: { gandom: 0,  alvar: 30 }, color: "#5c4033", top: "#6e5240", h: 26, max: 99 }
+    };
+
     const tiles = [];
-    for (let gx = 0; gx < MAP; gx++) {
-      for (let gy = 0; gy < MAP; gy++) {
-        tiles.push({ gx, gy, type: "grass", shade: Math.random() * 0.15 });
-      }
-    }
+    for (let gx = 0; gx < MAP; gx++)
+      for (let gy = 0; gy < MAP; gy++)
+        tiles.push({ gx, gy, shade: Math.random() * 0.15 });
 
-    // مختصات شبکه -> مختصات دنیا
+    const buildings = []; // {gx, gy, type}
+
     function toWorld(gx, gy) {
-      return {
-        x: (gx - gy) * (TW / 2),
-        y: (gx + gy) * (TH / 2)
-      };
+      return { x: (gx - gy) * (TW / 2), y: (gx + gy) * (TH / 2) };
     }
 
-    // مختصات صفحه (با احتساب دوربین و زوم) -> مختصات شبکه
     function screenToGrid(sx, sy) {
       const wx = (sx - 300) / camera.zoom - camera.x;
       const wy = (sy - 150) / camera.zoom - camera.y;
-      const gx = (wx / (TW / 2) + wy / (TH / 2)) / 2;
-      const gy = (wy / (TH / 2) - wx / (TW / 2)) / 2;
-      return { gx: Math.floor(gx), gy: Math.floor(gy) };
+      return {
+        gx: Math.floor((wx / (TW / 2) + wy / (TH / 2)) / 2),
+        gy: Math.floor((wy / (TH / 2) - wx / (TW / 2)) / 2)
+      };
     }
 
-    function drawTile(t, selected) {
+    function tileScreen(t) {
       const w = toWorld(t.gx, t.gy);
-      const s = {
+      return {
         x: 300 + (w.x + camera.x) * camera.zoom,
         y: 150 + (w.y + camera.y) * camera.zoom
       };
+    }
+
+    function drawTile(t, selected) {
+      const s = tileScreen(t);
       const tw = (TW / 2) * camera.zoom, th = (TH / 2) * camera.zoom;
       ctx.beginPath();
       ctx.moveTo(s.x, s.y);
@@ -68,54 +82,138 @@
       ctx.stroke();
     }
 
+    // کشیدن ساختمون به شکل مکعب ایزومتریک (سه وجه: بالا، چپ، راست)
+    function drawBuilding(b) {
+      const def = BUILDINGS[b.type];
+      const s = tileScreen(b);
+      const tw = (TW / 2) * camera.zoom * 0.8;
+      const th = (TH / 2) * camera.zoom * 0.8;
+      const H = def.h * camera.zoom;
+      const cx = s.x, cy = s.y + th; // مرکز لوزی زمین
+
+      // وجه چپ
+      ctx.beginPath();
+      ctx.moveTo(cx - tw, cy - th / 2);
+      ctx.lineTo(cx, cy);
+      ctx.lineTo(cx, cy - H);
+      ctx.lineTo(cx - tw, cy - th / 2 - H);
+      ctx.closePath();
+      ctx.fillStyle = def.color;
+      ctx.fill();
+
+      // وجه راست
+      ctx.beginPath();
+      ctx.moveTo(cx + tw, cy - th / 2);
+      ctx.lineTo(cx, cy);
+      ctx.lineTo(cx, cy - H);
+      ctx.lineTo(cx + tw, cy - th / 2 - H);
+      ctx.closePath();
+      ctx.fillStyle = def.color;
+      ctx.fill();
+
+      // وجه بالا (روشن‌تر)
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - H - th / 2);
+      ctx.lineTo(cx + tw, cy - th / 2 - H);
+      ctx.lineTo(cx, cy - H + th / 2);
+      ctx.lineTo(cx - tw, cy - th / 2 - H);
+      ctx.closePath();
+      ctx.fillStyle = def.top;
+      ctx.fill();
+      ctx.strokeStyle = "#222";
+      ctx.stroke();
+    }
+
     let selectedTile = null;
+    let buildMode = null;
+
+    function updateRes() {
+      document.getElementById("res").textContent =
+        "منابع: گندم " + resources.gandom + " | الوار " + resources.alvar + " | سکه " + resources.seke;
+    }
 
     function draw() {
       ctx.fillStyle = "#1a1a2e";
       ctx.fillRect(0, 0, 600, 600);
-      // رسم از عقب به جلو تا لوزی‌های جلویی روی پشتی‌ها بشینن
       const sorted = tiles.slice().sort((a, b) => (a.gx + a.gy) - (b.gx + b.gy));
       for (const t of sorted) {
+        const occupied = buildings.some(b => b.gx === t.gx && b.gy === t.gy);
         const isSel = selectedTile && selectedTile.gx === t.gx && selectedTile.gy === t.gy;
-        drawTile(t, isSel);
+        drawTile(t, isSel || (buildMode && !occupied));
       }
+      const sortedB = buildings.slice().sort((a, b) => (a.gx + a.gy) - (b.gx + b.gy));
+      for (const b of sortedB) drawBuilding(b);
     }
 
-    draw();
+    // دکمه‌های ساخت
+    function setMode(type, btnId) {
+      buildMode = buildMode === type ? null : type;
+      document.querySelectorAll("button").forEach(b => b.classList.remove("active"));
+      if (buildMode) document.getElementById(btnId).classList.add("active");
+      document.getElementById("info").textContent = buildMode
+        ? "حالا روی یه خالی زمین کلیک کن تا " + BUILDINGS[type].name + " ساخته شه"
+        : "";
+      draw();
+    }
+    document.getElementById("b-hall").onclick = () => setMode("hall", "b-hall");
+    document.getElementById("b-farm").onclick = () => setMode("farm", "b-farm");
+    document.getElementById("b-saw").onclick  = () => setMode("saw", "b-saw");
 
-    // ---- کلیک: انتخاب تایل ----
     canvas.addEventListener("click", function(e) {
       const rect = canvas.getBoundingClientRect();
       const g = screenToGrid(e.clientX - rect.left, e.clientY - rect.top);
       const t = tiles.find(t => t.gx === g.gx && t.gy === g.gy);
-      if (t) {
-        selectedTile = t;
-        document.getElementById("info").textContent =
-          "تایل انتخاب شد: ردیف " + t.gx + " - ستون " + t.gy;
-        draw();
+      if (!t) return;
+      selectedTile = t;
+
+      if (buildMode) {
+        const def = BUILDINGS[buildMode];
+        const occupied = buildings.some(b => b.gx === t.gx && b.gy === t.gy);
+        const count = buildings.filter(b => b.type === buildMode).length;
+        if (occupied) {
+          document.getElementById("info").textContent = "این تایل پر است!";
+        } else if (count >= def.max) {
+          document.getElementById("info").textContent = "از " + def.name + " بیشترین حد ساخته شد!";
+        } else if (resources.gandom >= def.cost.gandom && resources.alvar >= def.cost.alvar) {
+          resources.gandom -= def.cost.gandom;
+          resources.alvar -= def.cost.alvar;
+          buildings.push({ gx: t.gx, gy: t.gy, type: buildMode });
+          document.getElementById("info").textContent = def.name + " ساخته شد!";
+          updateRes();
+        } else {
+          document.getElementById("info").textContent = "منابع کافی نداری!";
+        }
+        buildMode = null;
+        document.querySelectorAll("button").forEach(b => b.classList.remove("active"));
+      } else {
+        const b = buildings.find(b => b.gx === t.gx && b.gy === t.gy);
+        document.getElementById("info").textContent = b
+          ? "اینجا " + BUILDINGS[b.type].name + " هست"
+          : "زمین خالی: ردیف " + t.gx + " - ستون " + t.gy;
       }
+      draw();
     });
 
-    // ---- درگ: جابه‌جایی دوربین ----
-    let dragging = false, lastX = 0, lastY = 0, moved = false;
-    canvas.addEventListener("mousedown", e => { dragging = true; moved = false; lastX = e.clientX; lastY = e.clientY; });
+    let dragging = false, lastX = 0, lastY = 0;
+    canvas.addEventListener("mousedown", e => { dragging = true; lastX = e.clientX; lastY = e.clientY; });
     window.addEventListener("mouseup", () => dragging = false);
     canvas.addEventListener("mousemove", e => {
       if (!dragging) return;
       camera.x += (e.clientX - lastX) / camera.zoom;
       camera.y += (e.clientY - lastY) / camera.zoom;
       lastX = e.clientX; lastY = e.clientY;
-      moved = true;
       draw();
     });
 
-    // ---- زوم با اسکرول ----
     canvas.addEventListener("wheel", e => {
       e.preventDefault();
       camera.zoom *= e.deltaY < 0 ? 1.1 : 0.9;
       camera.zoom = Math.max(0.4, Math.min(2.5, camera.zoom));
       draw();
     });
+
+    updateRes();
+    draw();
   </script>
 </body>
 </html>
